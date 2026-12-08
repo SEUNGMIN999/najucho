@@ -1496,7 +1496,7 @@ $('rsSave').onclick=async()=>{
 
 /* ---------------- 명예의 전당 ---------------- */
 /* 명예의 전당 서버: 클라우드플레어 Worker 주소를 따옴표 안에 붙여 넣기 */
-const SCORE_API = '';
+const SCORE_API = 'https://naju-api.tsjeong917.workers.dev';
 let DB=null, USER=null, CAN_WRITE=null, IS_EDITOR=false, liveRows=null, myKey=null, unsub=null, apiRows=null, apiTimer=0;
 async function apiLoad(){
   if (!SCORE_API) return;
