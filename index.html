@@ -375,9 +375,9 @@ const MONTH_LEN = 25, TOTAL = MONTH_LEN*12;
 const PACE = 1.25;   /* 게임 속도: 1.25면 1년이 실제 4분 (1이면 5분) */
 const LV_AUTO = 4;
 /* 돌발 업무 일정 (게임 시간 기준) */
-const MISSIONS = [[10,'inspect'],[55,'lunch'],[82,'bomb'],[104,'supply'],[140,'elite'],[168,'inspect'],[212,'lunch'],[238,'bomb'],[258,'elite']];
+const MISSIONS = [[10,'approve'],[55,'lunch'],[82,'bomb'],[104,'supply'],[140,'elite'],[168,'approve'],[212,'lunch'],[238,'bomb'],[258,'elite']];
 const MS_INFO = {
-  inspect:{name:'교장 순시', goal:'순시 구역 안에서 근무', dur:18, need:6},
+  approve:{name:'결재 올리기', goal:'부장 · 교감 · 교장 순서로 결재', dur:24, need:3},
   lunch:  {name:'급식 시간', goal:'급식판 5개 받기', dur:20, need:5},
   bomb:   {name:'공문 폭탄', goal:'공문 30건 처리', dur:16, need:30},
   supply: {name:'택배 도착', goal:'교무실 택배 수령', dur:15, need:1},
@@ -1097,12 +1097,16 @@ function pickType(mi){
 }
 function drawMission(g){
   const m=G.ms;
-  if (m.k==='inspect'){ const k=m.prog/m.need;
-    g.globalAlpha=0.13; g.fillStyle='#E0A21B'; g.beginPath(); g.arc(m.x,m.y,m.R,0,Math.PI*2); g.fill(); g.globalAlpha=1;
-    g.setLineDash([8,7]); g.strokeStyle='#C9931A'; g.lineWidth=2; g.beginPath(); g.arc(m.x,m.y,m.R,0,Math.PI*2); g.stroke(); g.setLineDash([]);
-    g.strokeStyle='#1F7A5C'; g.lineWidth=5; g.beginPath(); g.arc(m.x,m.y,m.R,-Math.PI/2,-Math.PI/2+k*Math.PI*2); g.stroke();
-    drawTeacher(g,'principal',m.x,m.y-8,1.1,m.walk,Math.cos(m.a)>=0?1:-1,false,G.t);
-    g.font=`800 13px ${FONT}`; g.textAlign='center'; g.lineWidth=4; g.strokeStyle='#FFFFFF'; g.strokeText('교장 순시',m.x,m.y-48); g.fillStyle='#8A6512'; g.fillText('교장 순시',m.x,m.y-48); }
+  if (m.k==='approve'){ m.items.forEach((it,i)=>{ const cur=i===m.prog; if (i>m.prog+1) return;
+    g.globalAlpha = it.done?0.55 : cur?1 : 0.4;
+    if (cur){ const pr=1+Math.sin(G.t*5)*0.08; g.globalAlpha=0.25; g.strokeStyle='#E0A21B'; g.lineWidth=3; g.beginPath(); g.arc(it.x,it.y,38*pr,0,Math.PI*2); g.stroke(); g.globalAlpha=1; }
+    g.fillStyle='rgba(23,32,29,.12)'; g.beginPath(); g.ellipse(it.x,it.y+17,24,4,0,0,Math.PI*2); g.fill();
+    rr(g,it.x-24,it.y-4,48,9,2); g.fillStyle='#E6D3B3'; g.fill(); g.lineWidth=1.4; g.strokeStyle='#B79C74'; g.stroke();
+    g.strokeStyle='#B79C74'; g.beginPath(); g.moveTo(it.x-19,it.y+5); g.lineTo(it.x-19,it.y+17); g.moveTo(it.x+19,it.y+5); g.lineTo(it.x+19,it.y+17); g.stroke();
+    rr(g,it.x-9,it.y-16,18,13,1.5); g.fillStyle='#FFFFFF'; g.fill(); g.strokeStyle='#8FA19A'; g.stroke();
+    if (it.done){ g.strokeStyle='#C8423A'; g.lineWidth=2; g.beginPath(); g.arc(it.x,it.y-10,6,0,Math.PI*2); g.stroke(); }
+    g.font=`800 13px ${FONT}`; g.textAlign='center'; g.lineWidth=4; g.strokeStyle='#FFFFFF'; const t=(i+1)+' '+it.lb;
+    g.strokeText(t,it.x,it.y-26); g.fillStyle=it.done?'#8FA19A':'#8A6512'; g.fillText(t,it.x,it.y-26); g.globalAlpha=1; }); }
   if (m.k==='lunch'){ for (const it of m.items){ if (it.got) continue; const y=it.y+Math.sin(G.t*4+it.ph)*2;
     g.fillStyle='rgba(23,32,29,.12)'; g.beginPath(); g.ellipse(it.x,it.y+11,13,3,0,0,Math.PI*2); g.fill();
     rr(g,it.x-14,y-9,28,18,4); g.fillStyle='#DCE3E8'; g.fill(); g.lineWidth=1.4; g.strokeStyle='#8FA19A'; g.stroke();
@@ -1115,7 +1119,8 @@ function drawMission(g){
 }
 function msTarget(){
   const m=G.ms; if (!m || m.end) return null; const p=G.p;
-  if (m.k==='inspect' || m.k==='supply') return [m.x,m.y];
+  if (m.k==='supply') return [m.x,m.y];
+  if (m.k==='approve'){ const it=m.items[m.prog]; return it?[it.x,it.y]:null; }
   if (m.k==='elite' && m.target && !m.target.dead) return [m.target.x,m.target.y];
   if (m.k==='lunch'){ let b=null, bd=1e9; for (const it of m.items){ if (it.got) continue; const d=Math.hypot(it.x-p.x,it.y-p.y); if (d<bd){ bd=d; b=[it.x,it.y]; } } return b; }
   return null;
@@ -1128,7 +1133,7 @@ function spawnElite(mi){
 function msPos(min,max){ const a=Math.random()*Math.PI*2, d=rnd(min,max); return [G.p.x+Math.cos(a)*d, G.p.y+Math.sin(a)*d]; }
 function startMission(k){
   const I=MS_INFO[k]; const m={k, t:0, dur:I.dur, need:I.need, prog:0, end:0, items:[]};
-  if (k==='inspect'){ const [x,y]=msPos(220,300); m.x=x; m.y=y; m.R=115; m.a=Math.random()*6; m.walk=0; }
+  if (k==='approve'){ let px=G.p.x, py=G.p.y; for (const lb of ['부장','교감','교장']){ const a=Math.random()*Math.PI*2, d=rnd(260,360); px+=Math.cos(a)*d; py+=Math.sin(a)*d; m.items.push({x:px,y:py,lb,done:false}); } }
   if (k==='lunch'){ for (let i=0;i<5;i++){ const [x,y]=msPos(160,460); m.items.push({x,y,got:false,ph:Math.random()*6}); } }
   if (k==='supply'){ const [x,y]=msPos(480,560); m.x=x; m.y=y; }
   if (k==='bomb'){ const n=26, R=Math.hypot(W,H)/ZOOM/2*0.75; for (let i=0;i<n;i++){ const a=i/n*Math.PI*2; spawnEnemy('gongmun', G.p.x+Math.cos(a)*R, G.p.y+Math.sin(a)*R); } }
@@ -1140,8 +1145,8 @@ function updateMission(dt){
   const m=G.ms, p=G.p;
   if (m.end){ m.end-=dt; if (m.end<=0){ G.ms=null; $('mission').hidden=true; } return; }
   m.t+=dt;
-  if (m.k==='inspect'){ m.a+=rnd(-1.2,1.2)*dt; m.x+=Math.cos(m.a)*40*dt; m.y+=Math.sin(m.a)*40*dt; m.walk+=dt*6;
-    if (Math.hypot(p.x-m.x,p.y-m.y) < m.R) m.prog=Math.min(m.need, m.prog+dt); }
+  if (m.k==='approve'){ const it=m.items[m.prog]; if (it && Math.hypot(p.x-it.x,p.y-it.y) < p.r+30){ it.done=true; m.prog++; sfx('stamp'); G.shake=Math.max(G.shake,0.15);
+    G.fx.push({k:'stamp',x:it.x,y:it.y,t:0,d:0.9}); G.texts.push({x:it.x,y:it.y-40,v:it.lb+' 결재',t:0,d:0.9,money:true,col:'#C8423A'}); } }
   if (m.k==='lunch'){ for (const it of m.items){ if (!it.got && Math.hypot(p.x-it.x,p.y-it.y) < p.r+20){ it.got=true; m.prog++; p.hp=Math.min(p.maxHp,p.hp+p.maxHp*0.1); sfx('coin'); G.texts.push({x:it.x,y:it.y-24,v:'급식 수령',t:0,d:0.8,money:true,col:'#1F7A5C'}); } } }
   if (m.k==='supply' && Math.hypot(p.x-m.x,p.y-m.y) < p.r+24) m.prog=1;
   if (m.k==='elite' && m.target && m.target.dead) m.prog=1;
@@ -1152,7 +1157,7 @@ function finishMission(ok){
   if (m.k==='elite' && m.target && !m.target.dead){ m.target.dead=true; G.fx.push({k:'pop',x:m.target.x,y:m.target.y,r:m.target.r,t:0,d:0.3}); }
   if (!ok){ banner(I.name, '업무 실패', 'boss'); sfx('hurt'); return; }
   const inc=G.av.income||1;
-  if (m.k==='inspect'){ G.bonus+=200000; banner('근무 평정 A', '+200,000원', 'pay'); }
+  if (m.k==='approve'){ G.bonus+=200000; banner('결재 완료', '+200,000원', 'pay'); }
   if (m.k==='lunch'){ G.bonus+=150000; p_heal(); banner('든든한 점심', '체력 회복 · +150,000원', 'pay'); }
   if (m.k==='bomb'){ G.bonus+=200000; banner('공문 처리 완료', '+200,000원', 'pay'); }
   if (m.k==='supply'){ G.pending++; banner('택배 수령', '장비 · 수당 1개 추가', 'pay'); if (!G.choosing) setTimeout(()=>{ if(G&&!G.over&&!G.choosing&&G.pending>0) openLevel(); },400); }
@@ -1698,7 +1703,7 @@ function updateHud(force){
   $('hXp').style.width = (pct*100).toFixed(1)+'%';
   setText('hXpTxt', hob()>=40 ? `성과 승급까지 ${Math.ceil(need(G.level)-G.xp)}` : `${hob()+1}호봉까지 ${Math.ceil(need(G.level)-G.xp)}`);
   if (G.ms){ const m=G.ms, I=MS_INFO[m.k]; setText('msName', I.name); setText('msGoal', I.goal);
-    setText('msProg', m.k==='inspect' ? `${Math.floor(m.prog)}/${m.need}초` : (m.need>1 ? `${m.prog}/${m.need}` : (m.end ? (m.prog>=m.need?'완료':'실패') : `${Math.max(0,Math.ceil(m.dur-m.t))}초`)));
+    setText('msProg', (m.need>1 ? `${m.prog}/${m.need}` : (m.end ? (m.prog>=m.need?'완료':'실패') : `${Math.max(0,Math.ceil(m.dur-m.t))}초`)));
     $('msBar').style.width = (m.end ? 0 : clamp(1-m.t/m.dur,0,1)*100).toFixed(1)+'%'; }
   const ms=$('months').children, mi=Math.min(11,Math.floor(G.t/MONTH_LEN)), prog=(G.t%MONTH_LEN)/MONTH_LEN;
   for (let i=0;i<12;i++){ const d=ms[i]; const cls = i<G.paid ? 'done' : i===mi ? 'cur' : '';
